@@ -1,0 +1,24 @@
+# Gradle & build outputs
+.gradle/
+build/
+app/build/
+captures/
+.cxx/
+
+# Local environment & signing secrets
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Built packages (kept locally, not tracked in source branch)
+*.apk
+*.aab
+
+# IDE files
+.idea/
+*.iml
+.DS_Store
+
+# Keep Gradle Wrapper jar tracked
+!gradle/wrapper/gradle-wrapper.jar
