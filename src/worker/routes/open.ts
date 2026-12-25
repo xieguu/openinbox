@@ -134,15 +134,23 @@ async function handleRegister(c: Context<AppBindings>) {
   if (key) msgParams.set('key', key);
   const messagesUrl = `${origin}/api/open/messages?${msgParams.toString()}`;
 
-  return c.json({
-    ok: true,
-    id: userId,
-    email: address,
-    password,
-    name: displayName,
-    mailboxId: mb.mailboxId,
-    messagesUrl,
-  });
+  return c.text(
+    JSON.stringify(
+      {
+        ok: true,
+        id: userId,
+        email: address,
+        password,
+        name: displayName,
+        mailboxId: mb.mailboxId,
+        messagesUrl,
+      },
+      null,
+      2,
+    ),
+    200,
+    { 'Content-Type': 'application/json; charset=utf-8' },
+  );
 }
 
 open.get('/register', handleRegister);
@@ -234,6 +242,7 @@ open.get('/messages', async (c) => {
     throw badRequest('Invalid direction. Use "in", "out", or "all".');
   }
   const full = c.req.query('full') === '1' || c.req.query('full') === 'true';
+  const includeText = c.req.query('text') === '1' || c.req.query('text') === 'true';
   const includeHtml = c.req.query('html') === '1' || c.req.query('html') === 'true';
 
   const addrRow = await first<{ mailbox_id: number; address: string }>(
@@ -259,7 +268,7 @@ open.get('/messages', async (c) => {
     ...bindings,
   );
 
-  return c.json({
+  const payload = {
     ok: true,
     email: addrRow.address,
     count: rows.length,
@@ -277,7 +286,7 @@ open.get('/messages', async (c) => {
           time: new Date(r.sent_at).toISOString(),
           code,
           link,
-          text,
+          ...(includeText ? { text } : {}),
         };
       }
 
@@ -301,5 +310,9 @@ open.get('/messages', async (c) => {
         hasAttachments: !!r.has_attachments,
       };
     }),
+  };
+
+  return c.text(JSON.stringify(payload, null, 2), 200, {
+    'Content-Type': 'application/json; charset=utf-8',
   });
 });
