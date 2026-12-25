@@ -128,6 +128,12 @@ async function handleRegister(c: Context<AppBindings>) {
     throw e;
   }
 
+  const origin = new URL(c.req.url).origin;
+  const msgParams = new URLSearchParams({ email: address });
+  const key = c.req.query('key');
+  if (key) msgParams.set('key', key);
+  const messagesUrl = `${origin}/api/open/messages?${msgParams.toString()}`;
+
   return c.json({
     ok: true,
     id: userId,
@@ -135,6 +141,7 @@ async function handleRegister(c: Context<AppBindings>) {
     password,
     name: displayName,
     mailboxId: mb.mailboxId,
+    messagesUrl,
   });
 }
 
