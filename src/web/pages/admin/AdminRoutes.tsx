@@ -1,5 +1,5 @@
 import { NavLink, Navigate, Outlet, Route, Routes } from 'react-router';
-import { Activity, Globe, Inbox, LayoutGrid, Plug, Settings, UsersRound, Waypoints } from 'lucide-react';
+import { Activity, Code2, Globe, Inbox, LayoutGrid, Plug, Settings, UsersRound, Waypoints } from 'lucide-react';
 import { useSession } from '../../lib/session';
 import { cn } from '../../lib/utils';
 import { useOverview } from './data';
@@ -11,6 +11,7 @@ import { IntegrationsPage } from './IntegrationsPage';
 import { MailFlowPage } from './MailFlowPage';
 import { ActivityPage } from './ActivityPage';
 import { AdminSettingsPage } from './AdminSettingsPage';
+import { OpenApiPage } from './OpenApiPage';
 
 const items = [
   { to: '/admin', label: 'Overview', Icon: LayoutGrid, end: true },
@@ -20,6 +21,7 @@ const items = [
   { to: '/admin/integrations', label: 'Integrations', Icon: Plug },
   { to: '/admin/mailflow', label: 'Mail flow', Icon: Waypoints },
   { to: '/admin/activity', label: 'Activity', Icon: Activity },
+  { to: '/admin/api', label: 'Open API', Icon: Code2 },
   { to: '/admin/settings', label: 'Settings', Icon: Settings },
 ];
 
@@ -85,6 +87,7 @@ export default function AdminRoutes() {
         <Route path="integrations" element={<IntegrationsPage />} />
         <Route path="mailflow" element={<MailFlowPage />} />
         <Route path="activity" element={<ActivityPage />} />
+        <Route path="api" element={<OpenApiPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
