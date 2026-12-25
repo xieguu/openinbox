@@ -13,6 +13,8 @@ export interface Env {
   MAILJET_API_BASE?: string;
   GITHUB_API_BASE?: string;
   WORKER_NAME?: string;
+  // Optional key for /api/open/* endpoints. When unset, /api/open/* is directly accessible by URL.
+  OPEN_API_KEY?: string;
 }
 
 declare global {

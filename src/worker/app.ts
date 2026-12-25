@@ -20,6 +20,7 @@ import { compose } from './routes/compose';
 import { admin } from './routes/admin';
 import { webhooks } from './routes/webhooks';
 import { bimi } from './routes/bimi';
+import { open } from './routes/open';
 
 export const app = new Hono<AppBindings>().basePath('/api');
 
@@ -75,6 +76,10 @@ app.use('*', async (c, next) => {
   c.set('settings', await loadSettings(c.env.DB));
   const path = c.req.path;
   if (path.startsWith('/api/webhooks/') || path.startsWith('/api/bimi/')) return next();
+  if (path.startsWith('/api/open/')) {
+    if (!(await isSetupComplete(c.env.DB))) throw new HttpError(409, 'setup_required', 'Finish setup first.');
+    return next();
+  }
   const s = await loadSession(c);
   c.set('user', s?.user ?? null);
   c.set('session', s?.session ?? null);
@@ -88,6 +93,7 @@ app.route('/setup', setup);
 app.route('/auth', auth);
 app.route('/webhooks', webhooks);
 app.route('/bimi', bimi);
+app.route('/open', open);
 
 // A forced password change still allows changing the password (and reading the session).
 app.use('/account/*', async (c, next) => {
