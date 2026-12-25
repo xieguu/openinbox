@@ -134,7 +134,7 @@ async function handleRegister(c: Context<AppBindings>) {
   if (key) msgParams.set('key', key);
   const messagesUrl = `${origin}/api/open/messages?${msgParams.toString()}`;
 
-  return c.text(
+  return new Response(
     JSON.stringify(
       {
         ok: true,
@@ -148,8 +148,10 @@ async function handleRegister(c: Context<AppBindings>) {
       null,
       2,
     ),
-    200,
-    { 'Content-Type': 'application/json; charset=utf-8' },
+    {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    },
   );
 }
 
@@ -231,6 +233,12 @@ function pickPrimaryLink(links: string[]): string | null {
   return links.find((u) => priority.test(u)) ?? links.find((u) => !ignored.test(u)) ?? links[0] ?? null;
 }
 
+function formatTimeBj(ms: number): string {
+  // Format as YYYY-MM-DD HH:mm:ss (UTC+8)
+  const d = new Date(ms + 8 * 3600 * 1000);
+  return d.toISOString().replace('T', ' ').slice(0, 19);
+}
+
 open.get('/messages', async (c) => {
   const email = (c.req.query('email') ?? '').trim().toLowerCase();
   if (!email) throw badRequest('Missing required query parameter: email');
@@ -272,8 +280,9 @@ open.get('/messages', async (c) => {
   if (format !== 'json' && !full && !includeHtml) {
     const header = `邮箱: ${addrRow.address} (共 ${rows.length} 封)`;
     if (!rows.length) {
-      return c.text(`${header}\n\n暂无邮件`, 200, {
-        'Content-Type': 'text/plain; charset=utf-8',
+      return new Response(`${header}\n\n暂无邮件\n`, {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       });
     }
     const blocks = rows.map((r, i) => {
@@ -282,25 +291,27 @@ open.get('/messages', async (c) => {
       const code = extractCode(r.subject, text);
       const link = pickPrimaryLink(links);
       const fromStr = r.from_name ? `${r.from_name} <${r.from_addr}>` : r.from_addr;
-      const lines = [
-        `[${i + 1}] ${r.subject || '(无主题)'}`,
-        `发件人: ${fromStr}`,
-        `时间: ${new Date(r.sent_at).toISOString()}`,
+      const parts = [
+        `[${i + 1}] ${r.subject || '(无主题)'}\n发件人: ${fromStr}\n时间: ${formatTimeBj(r.sent_at)}`,
       ];
       if (code) {
-        lines.push('code:', code);
+        parts.push(code);
       }
       if (link) {
-        lines.push('link:', link);
+        parts.push(link);
+      }
+      if (!code && !link) {
+        parts.push('(无验证码或链接)');
       }
       if (includeText && text) {
-        lines.push('正文:', text);
+        parts.push(text);
       }
-      return lines.join('\n');
+      return parts.join('\n\n');
     });
 
-    return c.text(`${header}\n\n\n${blocks.join('\n\n\n')}`, 200, {
-      'Content-Type': 'text/plain; charset=utf-8',
+    return new Response(`${header}\n\n\n${blocks.join('\n\n\n')}\n`, {
+      status: 200,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }
 
@@ -348,7 +359,8 @@ open.get('/messages', async (c) => {
     }),
   };
 
-  return c.text(JSON.stringify(payload, null, 2), 200, {
-    'Content-Type': 'application/json; charset=utf-8',
+  return new Response(JSON.stringify(payload, null, 2), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
   });
 });
