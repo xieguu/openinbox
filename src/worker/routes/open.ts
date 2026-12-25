@@ -206,6 +206,23 @@ function extractCode(subject: string, text: string): string | null {
   return null;
 }
 
+function cleanText(raw: string): string {
+  return raw
+    // Strip invisible email preheader padding chars (e.g. U+034F, U+2007, U+200B-U+200D, U+FEFF, U+00AD)
+    .replace(/[\u034f\u2007\u200b-\u200f\ufeff\u00ad\u2060]+/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function pickPrimaryLink(links: string[]): string | null {
+  if (!links.length) return null;
+  const priority = /(?:magic-link|verify|confirm|activate|reset|login|signin|sign-in|auth|token=|code=)/i;
+  const ignored = /(?:unsubscribe|footerUnsub|privacy|terms|twitter\.com|x\.com|linkedin\.com|youtube\.com|instagram\.com|facebook\.com)/i;
+  return links.find((u) => priority.test(u)) ?? links.find((u) => !ignored.test(u)) ?? links[0] ?? null;
+}
+
 open.get('/messages', async (c) => {
   const email = (c.req.query('email') ?? '').trim().toLowerCase();
   if (!email) throw badRequest('Missing required query parameter: email');
@@ -216,6 +233,7 @@ open.get('/messages', async (c) => {
   if (!['in', 'out', 'all'].includes(direction)) {
     throw badRequest('Invalid direction. Use "in", "out", or "all".');
   }
+  const full = c.req.query('full') === '1' || c.req.query('full') === 'true';
   const includeHtml = c.req.query('html') === '1' || c.req.query('html') === 'true';
 
   const addrRow = await first<{ mailbox_id: number; address: string }>(
@@ -246,7 +264,23 @@ open.get('/messages', async (c) => {
     email: addrRow.address,
     count: rows.length,
     messages: rows.map((r) => {
-      const text = r.text ?? '';
+      const text = cleanText(r.text ?? '');
+      const links = extractLinks(text, r.html);
+      const code = extractCode(r.subject, text);
+      const link = pickPrimaryLink(links);
+      const fromStr = r.from_name ? `${r.from_name} <${r.from_addr}>` : r.from_addr;
+
+      if (!full && !includeHtml) {
+        return {
+          from: fromStr,
+          subject: r.subject,
+          time: new Date(r.sent_at).toISOString(),
+          code,
+          link,
+          text,
+        };
+      }
+
       return {
         id: r.id,
         threadId: r.thread_id,
@@ -256,8 +290,9 @@ open.get('/messages', async (c) => {
         to: parseJson<Address[]>(r.to_addrs, []),
         subject: r.subject,
         snippet: r.snippet,
-        code: extractCode(r.subject, text),
-        links: extractLinks(text, r.html),
+        code,
+        link,
+        links,
         text,
         ...(includeHtml ? { html: r.html ?? null } : {}),
         sentAt: r.sent_at,
