@@ -154,7 +154,7 @@ export function OpenApiPage() {
         <CardHeader icon={<Mail />} title="2. 获取最新邮件接口（默认最新 3 条）" />
         <div className="flex flex-col gap-4 px-5 py-4">
           <p className="text-[13px] text-muted">
-            支持 <b>GET</b>。必填参数 <code className="font-mono text-fg">email</code>；可选参数 <code className="font-mono text-fg">limit</code>（默认 3，最大 50）和 <code className="font-mono text-fg">direction</code>（<code className="font-mono text-fg">in</code> / <code className="font-mono text-fg">out</code> / <code className="font-mono text-fg">all</code>，默认 <code className="font-mono text-fg">in</code>）。返回发件人、主题、时间及纯文本/HTML 正文。
+            支持 <b>GET</b>。必填参数 <code className="font-mono text-fg">email</code>；可选参数 <code className="font-mono text-fg">limit</code>（默认 3，最大 50）、<code className="font-mono text-fg">direction</code>（<code className="font-mono text-fg">in</code> / <code className="font-mono text-fg">out</code> / <code className="font-mono text-fg">all</code>，默认 <code className="font-mono text-fg">in</code>）和 <code className="font-mono text-fg">html=1</code>（默认不返回 HTML）。每条邮件会自动提取 <code className="font-mono text-fg">code</code>（验证码）与 <code className="font-mono text-fg">links</code>（链接列表）。
           </p>
           <CopyUrlRow label="查询最新邮件链接" url={messagesUrl} />
 

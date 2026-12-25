@@ -166,6 +166,46 @@ interface MessageRow {
   html: string | null;
 }
 
+function extractLinks(text: string, html: string | null): string[] {
+  const seen = new Set<string>();
+  const links: string[] = [];
+  const skipPattern = /\.(?:png|jpe?g|gif|svg|webp|ico|woff2?|otf|ttf|css)(?:$|[?#])|fonts\.googleapis\.com|\/wf\/open\?/i;
+
+  const add = (raw: string) => {
+    const cleaned = raw.replace(/&amp;/gi, '&').replace(/[.,;:!?)]+$/, '').trim();
+    if (!/^https?:\/\//i.test(cleaned)) return;
+    if (skipPattern.test(cleaned)) return;
+    if (!seen.has(cleaned)) {
+      seen.add(cleaned);
+      links.push(cleaned);
+    }
+  };
+
+  if (html) {
+    for (const m of html.matchAll(/href\s*=\s*["'](https?:\/\/[^"']+)["']/gi)) {
+      if (m[1]) add(m[1]);
+    }
+  }
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"'`)\]]+/gi)) {
+    add(m[0]);
+  }
+  return links;
+}
+
+function extractCode(subject: string, text: string): string | null {
+  const combined = `${subject}\n${text}`;
+  // 1. Keyword-anchored 4-8 digit code (Chinese & English)
+  const anchored = combined.match(/(?:验证码|校验码|动态码|安全码|临时码|verification\s*code|security\s*code|passcode|otp|code|pin)[^\n\d]{0,20}\b(\d{4,8})\b/i);
+  if (anchored?.[1]) return anchored[1];
+  // 2. Standalone 4-8 digit line (e.g. "\n781700\n")
+  const standaloneLine = text.match(/^\s*(\d{4,8})\s*$/m);
+  if (standaloneLine?.[1]) return standaloneLine[1];
+  // 3. Standalone 6-digit number (avoids 4-digit years and 5-digit zip codes)
+  const sixDigit = combined.match(/\b(\d{6})\b/);
+  if (sixDigit?.[1]) return sixDigit[1];
+  return null;
+}
+
 open.get('/messages', async (c) => {
   const email = (c.req.query('email') ?? '').trim().toLowerCase();
   if (!email) throw badRequest('Missing required query parameter: email');
@@ -176,6 +216,7 @@ open.get('/messages', async (c) => {
   if (!['in', 'out', 'all'].includes(direction)) {
     throw badRequest('Invalid direction. Use "in", "out", or "all".');
   }
+  const includeHtml = c.req.query('html') === '1' || c.req.query('html') === 'true';
 
   const addrRow = await first<{ mailbox_id: number; address: string }>(
     c.env.DB,
@@ -204,21 +245,26 @@ open.get('/messages', async (c) => {
     ok: true,
     email: addrRow.address,
     count: rows.length,
-    messages: rows.map((r) => ({
-      id: r.id,
-      threadId: r.thread_id,
-      direction: r.direction,
-      status: r.status,
-      from: { name: r.from_name, address: r.from_addr },
-      to: parseJson<Address[]>(r.to_addrs, []),
-      subject: r.subject,
-      snippet: r.snippet,
-      text: r.text ?? '',
-      html: r.html ?? null,
-      sentAt: r.sent_at,
-      createdAt: r.created_at,
-      isRead: !!r.is_read,
-      hasAttachments: !!r.has_attachments,
-    })),
+    messages: rows.map((r) => {
+      const text = r.text ?? '';
+      return {
+        id: r.id,
+        threadId: r.thread_id,
+        direction: r.direction,
+        status: r.status,
+        from: { name: r.from_name, address: r.from_addr },
+        to: parseJson<Address[]>(r.to_addrs, []),
+        subject: r.subject,
+        snippet: r.snippet,
+        code: extractCode(r.subject, text),
+        links: extractLinks(text, r.html),
+        text,
+        ...(includeHtml ? { html: r.html ?? null } : {}),
+        sentAt: r.sent_at,
+        createdAt: r.created_at,
+        isRead: !!r.is_read,
+        hasAttachments: !!r.has_attachments,
+      };
+    }),
   });
 });
