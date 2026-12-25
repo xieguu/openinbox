@@ -88,8 +88,8 @@ export function OpenApiPage() {
       });
       if (apiKey.trim()) params.set('key', apiKey.trim());
       const res = await fetch(`${origin}/api/open/messages?${params.toString()}`);
-      const data = await res.json();
-      setMsgResult(JSON.stringify(data, null, 2));
+      const raw = await res.text();
+      setMsgResult(raw);
     } catch (e) {
       setMsgResult(String(e));
     } finally {

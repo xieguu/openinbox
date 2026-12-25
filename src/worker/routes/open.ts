@@ -244,6 +244,7 @@ open.get('/messages', async (c) => {
   const full = c.req.query('full') === '1' || c.req.query('full') === 'true';
   const includeText = c.req.query('text') === '1' || c.req.query('text') === 'true';
   const includeHtml = c.req.query('html') === '1' || c.req.query('html') === 'true';
+  const format = (c.req.query('format') ?? 'text').toLowerCase();
 
   const addrRow = await first<{ mailbox_id: number; address: string }>(
     c.env.DB,
@@ -267,6 +268,41 @@ open.get('/messages', async (c) => {
      LIMIT ?`,
     ...bindings,
   );
+
+  if (format !== 'json' && !full && !includeHtml) {
+    const header = `邮箱: ${addrRow.address} (共 ${rows.length} 封)`;
+    if (!rows.length) {
+      return c.text(`${header}\n\n暂无邮件`, 200, {
+        'Content-Type': 'text/plain; charset=utf-8',
+      });
+    }
+    const blocks = rows.map((r, i) => {
+      const text = cleanText(r.text ?? '');
+      const links = extractLinks(text, r.html);
+      const code = extractCode(r.subject, text);
+      const link = pickPrimaryLink(links);
+      const fromStr = r.from_name ? `${r.from_name} <${r.from_addr}>` : r.from_addr;
+      const lines = [
+        `[${i + 1}] ${r.subject || '(无主题)'}`,
+        `发件人: ${fromStr}`,
+        `时间: ${new Date(r.sent_at).toISOString()}`,
+      ];
+      if (code) {
+        lines.push('code:', code);
+      }
+      if (link) {
+        lines.push('link:', link);
+      }
+      if (includeText && text) {
+        lines.push('正文:', text);
+      }
+      return lines.join('\n');
+    });
+
+    return c.text(`${header}\n\n\n${blocks.join('\n\n\n')}`, 200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+    });
+  }
 
   const payload = {
     ok: true,
